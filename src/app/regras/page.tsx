@@ -99,7 +99,9 @@ export default function PaginaRegras() {
         <p>
           Podes repetir um exame na 2.ª fase do ano em que acabaste a disciplina (só conta para a 2.ª fase de candidatura) ou em
           qualquer fase do ano seguinte. A nova nota só conta se for mais alta. Mais tarde, podes fazer exames só para efeitos de
-          acesso — contam apenas para a média de candidatura.
+          acesso — contam apenas para a média de candidatura. O mesmo vale para exames de disciplinas que não tiveste na
+          escola (por exemplo Economia A num curso de Ciências): vais a esses exames como autoproposto e contam só como provas de
+          ingresso.
         </p>
       </Seccao>
 

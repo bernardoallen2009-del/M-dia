@@ -17,11 +17,12 @@ import {
   TIPO,
   anuaisOpcoes,
   bienaisOpcoes,
+  plano,
   type Curso,
   type SlotId,
 } from "@/lib/curriculo";
 import { lerMediaManual, useAluno } from "@/lib/estado";
-import { EXAMES } from "@/lib/exames";
+import { EXAMES, ORDEM_EXAMES } from "@/lib/exames";
 import { duasTrunc, inteiro, um } from "@/lib/formato";
 import { Botao, CampoNumero, Card, CardHeader, Etiqueta, Icone, Interruptor, Segmentado, Selecao, cx } from "./ui";
 
@@ -351,6 +352,87 @@ export function TabelaDisciplinas() {
         {bienalForaDoCurso && (
           <span className="text-warn">Pelo menos uma das bienais tem de ser do teu curso.</span>
         )}
+      </div>
+    </Card>
+  );
+}
+
+/** Exames de disciplinas que o aluno não teve na escola (autoproposto): só contam como provas de ingresso. */
+export function OutrosExames() {
+  const { estado, definirExame, atualizar } = useAluno();
+  const [novo, setNovo] = useState<string | null>(null);
+  const doPlano = useMemo(
+    () => new Set(plano({ curso: estado.curso, ...estado.escolhas }).map((l) => l.exame).filter(Boolean) as string[]),
+    [estado.curso, estado.escolhas],
+  );
+  const extras = estado.extras ?? [];
+  // os que o aluno juntou + os que já têm nota (ex.: metidos na página Exames ou de outro curso)
+  const lista = [
+    ...extras.filter((c) => EXAMES[c] && !doPlano.has(c)),
+    ...ORDEM_EXAMES.filter((c) => !doPlano.has(c) && !extras.includes(c) && valido(estado.exames[c])),
+  ];
+  const disponiveis = ORDEM_EXAMES.filter((c) => !doPlano.has(c) && !lista.includes(c));
+
+  const adicionar = (c: string) => {
+    if (!c) return;
+    atualizar((e) => ({ ...e, extras: (e.extras ?? []).includes(c) ? e.extras : [...(e.extras ?? []), c] }));
+    setNovo(c);
+  };
+  const remover = (c: string) =>
+    atualizar((e) => {
+      const exames = { ...e.exames };
+      delete exames[c];
+      return { ...e, exames, extras: (e.extras ?? []).filter((x) => x !== c) };
+    });
+
+  return (
+    <Card>
+      <CardHeader
+        titulo="Exames de disciplinas que não tiveste"
+        descricao="Vais a exame como autoproposto a uma disciplina que não está no teu plano (por exemplo Economia A ou Geografia A para entrar num curso)? Junta-o aqui. Não entra na média do secundário — conta só como prova de ingresso."
+      />
+      <div className="px-5">
+        {lista.length > 0 && (
+          <ul className="divide-y divide-border">
+            {lista.map((c) => (
+              <li key={c} className="grid grid-cols-[minmax(0,1fr)_5.5rem_2.25rem] items-center gap-3 py-3">
+                <span className="flex min-w-0 items-baseline gap-2">
+                  <span className="truncate text-sm">{EXAMES[c].nome}</span>
+                  <span className="font-mono text-xs text-muted-foreground">{c}</span>
+                </span>
+                <CampoNumero
+                  rotulo={`Exame de ${EXAMES[c].nome} como autoproposto (0–200 pontos)`}
+                  value={estado.exames[c] ?? null}
+                  onChange={(v) => definirExame(c, v)}
+                  max={200}
+                  placeholder="pts"
+                  autoFocus={novo === c}
+                />
+                <button
+                  type="button"
+                  onClick={() => remover(c)}
+                  aria-label={`Remover o exame de ${EXAMES[c].nome}`}
+                  title="Remover"
+                  className="grid size-9 place-items-center rounded-md text-muted-foreground hover:bg-muted hover:text-foreground"
+                >
+                  <Icone.Fechar />
+                </button>
+              </li>
+            ))}
+          </ul>
+        )}
+        <div className={cx("pb-4", lista.length ? "border-t border-border pt-3" : "pt-4")}>
+          <Selecao aria-label="Adicionar exame de outra disciplina" value="" onChange={(e) => adicionar(e.target.value)} className="sm:max-w-xs">
+            <option value="" disabled>
+              + Adicionar exame…
+            </option>
+            {disponiveis.map((c) => (
+              <option key={c} value={c}>
+                {EXAMES[c].nome} ({c})
+              </option>
+            ))}
+          </Selecao>
+        </div>
       </div>
     </Card>
   );

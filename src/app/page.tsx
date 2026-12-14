@@ -1,4 +1,4 @@
-import { ApagarTudo, BarraMovel, PainelCurso, QuantoPreciso, Resultado, TabelaDisciplinas } from "@/components/media";
+import { ApagarTudo, BarraMovel, OutrosExames, PainelCurso, QuantoPreciso, Resultado, TabelaDisciplinas } from "@/components/media";
 
 export default function PaginaMedia() {
   return (
@@ -17,6 +17,7 @@ export default function PaginaMedia() {
         <div className="grid min-w-0 grid-cols-[minmax(0,1fr)] gap-5">
           <PainelCurso />
           <TabelaDisciplinas />
+          <OutrosExames />
           <QuantoPreciso />
         </div>
         <div className="lg:sticky lg:top-20">

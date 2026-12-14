@@ -59,6 +59,7 @@ export function CampoNumero({
   rotulo,
   className,
   destaque,
+  autoFocus,
 }: {
   value: number | null | undefined;
   onChange: (v: number | null) => void;
@@ -69,6 +70,7 @@ export function CampoNumero({
   rotulo: string;
   className?: string;
   destaque?: boolean;
+  autoFocus?: boolean;
 }) {
   const fmt = (v: number | null | undefined) => (v === null || v === undefined ? "" : String(v).replace(".", ","));
   const [txt, setTxt] = useState(fmt(value));
@@ -88,6 +90,7 @@ export function CampoNumero({
       inputMode={decimal ? "decimal" : "numeric"}
       aria-label={rotulo}
       title={rotulo}
+      autoFocus={autoFocus}
       placeholder={placeholder}
       value={txt}
       aria-invalid={invalido || undefined}

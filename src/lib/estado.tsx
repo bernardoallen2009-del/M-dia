@@ -12,6 +12,8 @@ export interface EstadoAluno {
   escolhas: Omit<Escolhas, "curso">;
   notas: Partial<Record<SlotId, NotasAnuais>>;
   exames: NotasExames;
+  /** exames de disciplinas fora do plano (feitos como autoproposto, só para acesso) que o aluno juntou */
+  extras: string[];
   /** exames escolhidos para contar na média; null = escolha automática */
   contam: SlotId[] | null;
   usarManual: boolean;
@@ -28,6 +30,7 @@ const INICIAL: EstadoAluno = {
   escolhas: escolhasPadrao("CT"),
   notas: {},
   exames: {},
+  extras: [],
   contam: null,
   usarManual: false,
   mediaManual: "",
