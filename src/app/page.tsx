@@ -1,9 +1,12 @@
-import { BarraMovel, PainelCurso, QuantoPreciso, Resultado, TabelaDisciplinas } from "@/components/media";
+import { ApagarTudo, BarraMovel, PainelCurso, QuantoPreciso, Resultado, TabelaDisciplinas } from "@/components/media";
 
 export default function PaginaMedia() {
   return (
     <div className="pb-16 lg:pb-0">
       <div className="mb-6 max-w-2xl">
+        <div className="mb-4">
+          <ApagarTudo />
+        </div>
         <h1 className="font-serif text-3xl leading-tight tracking-tight sm:text-4xl">Calcula a tua média do secundário</h1>
         <p className="mt-2 text-muted-foreground">
           Com as regras em vigor: trienais valem o triplo das anuais, os exames contam 25% e a média para a candidatura é cortada às

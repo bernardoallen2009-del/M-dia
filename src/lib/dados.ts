@@ -6,6 +6,8 @@ import type { CursoDGES } from "./calculo";
 export interface DadosCursos {
   ano: number;
   gerado: string;
+  /** fases do concurso já com resultados e de onde vieram */
+  resultados?: { ano: number; fases: number[]; fontes: Record<string, string> };
   cursos: CursoDGES[];
 }
 

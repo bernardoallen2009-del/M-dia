@@ -1,16 +1,23 @@
 #!/usr/bin/env python3
 """Gera public/data/cursos.json a partir do Guia da Candidatura da DGES.
 
-Uso (uma vez por ano, quando a DGES publicar o novo guia):
+Uso:
     pip install xlrd
+    # uma vez por ano, quando a DGES/IES publicar o novo guia:
     python3 scripts/atualizar_dados.py --ano 2026 [--cache .cache/dges]
+    # depois de cada fase do concurso (agosto, setembro, outubro), só os resultados:
+    python3 scripts/atualizar_dados.py --ano 2026 --so-resultados
 
 Passos:
  1. Lê o índice de cursos (indcurso.asp) e descarrega a página de cada par
     instituição/curso (provas de ingresso, pesos, mínimos, estatísticas).
  2. Lê o índice por distrito para saber onde fica cada instituição.
- 3. Lê o ficheiro de resultados da 1.ª fase (cna{AA}_1f_resultados.xls),
-    se já existir, para obter a nota do último colocado desse ano.
+ 3. Lê os resultados das 3 fases do concurso nacional desse ano (vagas,
+    colocados, nota do último colocado e sobras de cada curso). Fontes, por
+    ordem: ficheiro oficial cna{AA}_{F}f_resultados.xls da DGES; a cópia desse
+    ficheiro no Internet Archive (a DGES passou a IES em 2026 e retirou-os);
+    as tabelas de universidade.pt, que reproduzem os resultados oficiais
+    (na 1.ª fase de 2026 coincidem com o ficheiro da DGES em todos os cursos).
 """
 import argparse, html, itertools, json, os, re, sys, time, urllib.request
 from concurrent.futures import ThreadPoolExecutor
@@ -210,21 +217,109 @@ def distritos(cache):
     return out
 
 
-def resultados(cache, ano):
-    aa = str(ano)[2:]
-    b = cached(cache, f"cna{aa}_1f.xls", f"https://www.dges.gov.pt/coloc/{ano}/cna{aa}_1f_resultados.xls")
-    if not b or not b.startswith(b"\xd0\xcf"):
-        print("aviso: sem resultados da 1.ª fase de", ano, file=sys.stderr)
-        return {}
+def _num(v):
+    if isinstance(v, (int, float)):
+        return float(v)
+    v = str(v).replace("\xa0", "").replace(",", ".").strip()
+    try:
+        return float(v)
+    except ValueError:
+        return None
+
+
+def ler_xls(b):
+    """Ficheiro cna{AA}_{F}f_resultados.xls -> {"ic-cc": {v, c, u, s}}. Colunas lidas pelo cabeçalho."""
     import xlrd
     sh = xlrd.open_workbook(file_contents=b).sheet_by_index(0)
+    col = None
     out = {}
     for r in range(sh.nrows):
-        row = sh.row_values(r)
-        if len(row) > 12 and re.fullmatch(r"\d{4}", str(row[1])) and str(row[2]).strip():
-            f = lambda v: float(v) if isinstance(v, (int, float)) else None
-            out[f"{row[1]}-{row[2]}"] = {"vagas": f(row[6]), "col": f(row[7]), "u": f(row[11]), "sobras": f(row[12])}
+        row = [str(x).strip() if isinstance(x, str) else x for x in sh.row_values(r)]
+        if col is None:
+            if any(isinstance(x, str) and x.startswith("Código Instit") for x in row):
+                low = [x.lower() if isinstance(x, str) else "" for x in row]
+                achar = lambda f: next((i for i, x in enumerate(low) if f(x)), None)
+                col = {
+                    "ic": achar(lambda x: x.startswith("código instit")),
+                    "cc": achar(lambda x: x.startswith("código curso")),
+                    "v": achar(lambda x: x.startswith("vagas")),
+                    "c": achar(lambda x: x == "colocados"),
+                    "u": achar(lambda x: x.startswith("nota do últ")),
+                    "s": achar(lambda x: x.startswith("sobras") or "sobrantes" in x),
+                }
+                if None in (col["ic"], col["cc"], col["u"]):
+                    return {}
+            continue
+        ic, cc = str(row[col["ic"]]), str(row[col["cc"]])
+        if not re.fullmatch(r"\d{4}", ic) or not cc:
+            continue
+        out[f"{ic}-{cc}"] = {k: (_num(row[col[k]]) if col[k] is not None else None) for k in ("v", "c", "u", "s")}
     return out
+
+
+def ler_universidade_pt(b):
+    """Tabelas de universidade.pt/colocacoes/{ano}/{f}a-fase/ -> {"ic-cc": {v, c, u, s}}."""
+    s = b.decode("utf-8", errors="replace")
+    out = {}
+    for row in re.findall(r'<tr class="tabular-nums.*?</tr>', s, re.S):
+        m = re.search(r'href="/cursos/[^"]*-([A-Za-z0-9]{4})-(\d{1,4})/"', row)
+        tds = [clean(t) for t in re.findall(r"<td[^>]*>(.*?)</td>", row, re.S)]
+        if not m or len(tds) < 4:
+            continue
+        v, c, u, so = (_num(x) for x in tds[:4])
+        out[f"{m.group(2).zfill(4)}-{m.group(1).upper()}"] = {"v": v, "c": c, "u": u, "s": so}
+    return out
+
+
+def resultados(cache, ano):
+    """Resultados das 3 fases: ({1: {...}, 2: {...}, 3: {...}}, {fase: fonte}). Sempre descarregados de novo."""
+    aa = str(ano)[2:]
+    fases, fontes = {}, {}
+    for f in (1, 2, 3):
+        oficial = f"https://www.dges.gov.pt/coloc/{ano}/cna{aa}_{f}f_resultados.xls"
+        tentativas = [
+            ("DGES", oficial, ler_xls),
+            ("DGES (Internet Archive)", f"https://web.archive.org/web/{ano}1231id_/{oficial}", ler_xls),
+            ("universidade.pt", f"https://universidade.pt/colocacoes/{ano}/{f}a-fase/", ler_universidade_pt),
+        ]
+        for fonte, url, ler in tentativas:
+            b = get(url, tries=2)
+            if not b:
+                continue
+            e_xls = b.startswith(b"\xd0\xcf")
+            if (ler is ler_xls) != e_xls:
+                continue
+            d = ler(b)
+            if sum(1 for r in d.values() if r["u"] is not None) < 50:
+                continue  # fase ainda sem resultados
+            os.makedirs(os.path.join(cache, "resultados"), exist_ok=True)
+            open(os.path.join(cache, "resultados", f"{ano}_{f}f" + (".xls" if e_xls else ".html")), "wb").write(b)
+            fases[f], fontes[f] = d, fonte
+            print(f"{f}.ª fase de {ano}: {len(d)} cursos ({fonte})", file=sys.stderr)
+            break
+        else:
+            print(f"aviso: sem resultados da {f}.ª fase de {ano}", file=sys.stderr)
+    return fases, fontes
+
+
+def juntar_resultados(curso, fases, ano):
+    """Acrescenta ao curso a nota do último colocado de cada fase e as vagas/sobras do ano."""
+    pid = curso["id"]
+    if not any(pid in d for d in fases.values()):
+        return
+    ult = list(curso["u"].get(str(ano)) or [])
+    ult += [None] * (3 - len(ult))
+    antes = curso.get("rf") or [None, None, None]
+    rf = []
+    for f in (1, 2, 3):
+        if f not in fases:  # fase sem dados desta vez: mantém o que já havia
+            rf.append(antes[f - 1])
+            continue
+        r = fases[f].get(pid)
+        ult[f - 1] = r["u"] if r else None
+        rf.append({"v": r["v"], "c": r["c"], "s": r["s"]} if r else None)
+    curso["u"][str(ano)] = ult
+    curso["rf"] = rf
 
 
 GRAU = {"Licenciatura - 1º ciclo": "L", "Mestrado Integrado": "MI"}
@@ -235,7 +330,20 @@ def main():
     ap.add_argument("--ano", type=int, default=2026)
     ap.add_argument("--cache", default=".cache/dges")
     ap.add_argument("--out", default="public/data/cursos.json")
+    ap.add_argument("--so-resultados", action="store_true",
+                    help="não volta a ler o guia: só atualiza os resultados das fases no ficheiro existente")
     a = ap.parse_args()
+
+    if a.so_resultados:
+        dados = json.load(open(a.out, encoding="utf-8"))
+        fases, fontes = resultados(a.cache, a.ano)
+        anteriores = (dados.get("resultados") or {})
+        if anteriores.get("ano") == a.ano:
+            fontes = {**{int(k): v for k, v in anteriores.get("fontes", {}).items()}, **fontes}
+        for c in dados["cursos"]:
+            juntar_resultados(c, fases, a.ano)
+        gravar(a, dados["cursos"], fontes)
+        return
 
     pares = set()
     for L in LETRAS:
@@ -253,7 +361,7 @@ def main():
         pages = list(ex.map(job, sorted(pares)))
 
     dist = distritos(a.cache)
-    res = resultados(a.cache, a.ano)
+    fases, fontes = resultados(a.cache, a.ano)
     cursos = []
     for (ic, cc), b in pages:
         if not b:
@@ -274,11 +382,8 @@ def main():
                 resto = pp - sum(x[1] for x in e if x[1] is not None)
                 elencos.append([[c, w if w is not None else round(resto / len(sem), 4)] for c, w in e])
         ult = {ano: v["u"] for ano, v in p["stats"].items()}
-        r = res.get(pid)
-        if r:
-            ult[str(a.ano)] = [r["u"], None]
         grau = p["grau"]
-        cursos.append({
+        curso = {
             "id": pid, "ic": ic, "cc": cc, "n": p["n"], "i": p["i"],
             "g": "MI" if "Mestrado" in grau else ("P" if "Prep" in grau else "L"),
             "t": "P" if "Politécnico" in p["tipo"] else "U",
@@ -291,12 +396,22 @@ def main():
             "mp": p["mp"], "mn": p["mn"],
             "pq": p["prereq"], "rg": p["regional"], "ob": p["obs"],
             "u": ult,
-            "r1": ({"v": r["vagas"], "c": r["col"], "s": r["sobras"]} if r else None),
-        })
+            "rf": None,
+        }
+        juntar_resultados(curso, fases, a.ano)
+        cursos.append(curso)
+    gravar(a, cursos, fontes)
+
+
+def gravar(a, cursos, fontes):
+    for c in cursos:
+        c.pop("r1", None)  # formato antigo (só 1.ª fase)
+        c.setdefault("rf", None)
     cursos.sort(key=lambda c: (c["n"], c["i"]))
     os.makedirs(os.path.dirname(a.out), exist_ok=True)
-    json.dump({"ano": a.ano, "gerado": time.strftime("%Y-%m-%d"), "cursos": cursos},
-              open(a.out, "w"), ensure_ascii=False, separators=(",", ":"))
+    resultados_info = {"ano": a.ano, "fases": sorted(fontes), "fontes": {str(f): x for f, x in sorted(fontes.items())}}
+    json.dump({"ano": a.ano, "gerado": time.strftime("%Y-%m-%d"), "resultados": resultados_info, "cursos": cursos},
+              open(a.out, "w", encoding="utf-8"), ensure_ascii=False, separators=(",", ":"))
     sem = sum(1 for c in cursos if not c["e"])
     print(f"{len(cursos)} cursos gravados em {a.out} ({sem} sem provas publicadas)", file=sys.stderr)
 

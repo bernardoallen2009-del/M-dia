@@ -69,7 +69,7 @@ function avaliarDisciplina(
   const ultima = notas?.[anos[anos.length - 1] - 10];
   const r = REGIMES[regime];
   const pontos = l.exame && valido(exames[l.exame]) ? exames[l.exame] : null;
-  const contaExame = r.pesoExame !== null && (l.slot === "port" || conta) && !!l.exame;
+  const contaExame = r.pesoExame !== null && (l.slot === "port" || conta) && !!l.exame && !l.soAcesso;
   const avisos: string[] = [];
   let cfd = cif;
   let autoproposto = false;
@@ -211,8 +211,16 @@ export interface CursoDGES {
   pq: string | null;
   rg: string | null;
   ob: string | null;
-  u: Record<string, [number | null, number | null]>;
-  r1: { v: number | null; c: number | null; s: number | null } | null;
+  /** nota do último colocado (contingente geral) por ano: [1.ª fase, 2.ª fase, 3.ª fase] */
+  u: Record<string, (number | null)[]>;
+  /** resultados de cada fase do último concurso: vagas, colocados e vagas sobrantes */
+  rf: (ResultadoFase | null)[] | null;
+}
+
+export interface ResultadoFase {
+  v: number | null;
+  c: number | null;
+  s: number | null;
 }
 
 export interface ProvaAvaliada {
@@ -282,7 +290,8 @@ export function ultimoColocado(c: CursoDGES): { ano: string; nota: number } | nu
 
 export function avaliarCurso(c: CursoDGES, S: number | null, exames: NotasExames): CursoAvaliado {
   const ultimo = ultimoColocado(c);
-  const sobraram = !!(c.r1 && valido(c.r1.s) && c.r1.s > 0);
+  const f1 = c.rf?.[0];
+  const sobraram = !!(f1 && valido(f1.s) && f1.s > 0);
   if (!c.e || !c.e.length) {
     return { curso: c, estado: "info", elencos: [], melhor: null, ultimo, sobraram, margem: null, posicao: null, faltamMin: [] };
   }

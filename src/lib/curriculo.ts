@@ -46,6 +46,14 @@ export const BIENAIS: Record<string, Bienal> = {
   man: { nome: "Mandarim", exame: "848" },
 };
 
+/** Língua estrangeira da formação geral (bienal). O exame não entra na média do secundário: serve só como prova de ingresso. */
+export const LINGUAS: Record<string, { nome: string; exame?: CodigoExame }> = {
+  ing: { nome: "Inglês", exame: "550" },
+  fra: { nome: "Francês", exame: "517" },
+  esp: { nome: "Espanhol", exame: "847" },
+  outra: { nome: "Outra língua" },
+};
+
 const TRIENAL: Record<Curso, { nome: string; exame: CodigoExame }> = {
   CT: { nome: "Matemática A", exame: "635" },
   CSE: { nome: "Matemática A", exame: "635" },
@@ -92,6 +100,7 @@ export function bienaisOpcoes(curso: Curso): { doCurso: string[]; outras: string
 
 export interface Escolhas {
   curso: Curso;
+  le: string;
   b1: string;
   b2: string;
   a1: string;
@@ -106,21 +115,24 @@ export interface LinhaPlano {
   exame?: CodigoExame;
   /** pode entrar como um dos dois exames da formação específica / Filosofia */
   exameOpcional: boolean;
+  /** exame que só serve como prova de ingresso (não mexe na nota da disciplina) */
+  soAcesso?: boolean;
 }
 
 export function escolhasPadrao(curso: Curso): Omit<Escolhas, "curso"> {
   const [b1, b2] = BIENAIS_CURSO[curso];
   const d = ANUAIS_D[curso];
-  return { b1, b2, a1: d[0], a2: curso === "CT" ? "Psicologia B" : d[1] ?? ANUAIS_E[0] };
+  return { le: "ing", b1, b2, a1: d[0], a2: curso === "CT" ? "Psicologia B" : d[1] ?? ANUAIS_E[0] };
 }
 
 export function plano(e: Escolhas): LinhaPlano[] {
   const tri = TRIENAL[e.curso];
   const b1 = BIENAIS[e.b1] ?? BIENAIS[BIENAIS_CURSO[e.curso][0]];
   const b2 = BIENAIS[e.b2] ?? BIENAIS[BIENAIS_CURSO[e.curso][1]];
+  const le = LINGUAS[e.le] ?? LINGUAS.ing;
   return [
     { slot: "port", nome: "Português", tipo: "T", componente: "geral", exame: "639", exameOpcional: false },
-    { slot: "le", nome: "Língua Estrangeira", tipo: "B", componente: "geral", exameOpcional: false },
+    { slot: "le", nome: le.nome, tipo: "B", componente: "geral", exame: le.exame, exameOpcional: false, soAcesso: true },
     { slot: "fil", nome: "Filosofia", tipo: "B", componente: "geral", exame: "714", exameOpcional: true },
     { slot: "ef", nome: "Educação Física", tipo: "T", componente: "geral", exameOpcional: false },
     { slot: "tri", nome: tri.nome, tipo: "T", componente: "especifica", exame: tri.exame, exameOpcional: true },

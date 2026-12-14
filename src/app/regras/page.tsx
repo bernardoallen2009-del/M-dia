@@ -34,6 +34,8 @@ const FONTES = [
   ["Decreto-Lei n.º 56/2026 (1 a 3 provas de ingresso)", "https://files.diariodarepublica.pt/1s/2026/02/03200/0015500157.pdf"],
   ["Portaria n.º 219/2026/1 (Regulamento do Concurso Nacional 2026)", "https://files.diariodarepublica.pt/1s/2026/05/09100/0003600065.pdf"],
   ["Guia Geral de Exames 2026 (DGES)", "https://www.dges.gov.pt/guias/pdfs/GuiaGeralExames2026.pdf"],
+  ["Resultados da 2.ª fase de 2026 (universidade.pt)", "https://universidade.pt/colocacoes/2026/2a-fase/"],
+  ["Resultados da 3.ª fase de 2026 (universidade.pt)", "https://universidade.pt/colocacoes/2026/3a-fase/"],
 ] as const;
 
 export default function PaginaRegras() {
@@ -103,9 +105,11 @@ export default function PaginaRegras() {
 
       <Seccao n="05" titulo="Sobre os dados">
         <p>
-          Provas de ingresso, pesos, mínimos e vagas vêm do Guia da Candidatura 2026 da DGES; a nota do último colocado vem dos
-          resultados oficiais da 1.ª fase de 2026 e das estatísticas de 2023–2025. “Entravas” significa que a tua nota é igual ou
-          superior à do último colocado pelo contingente geral nesse ano — não é garantia para o ano seguinte.
+          Provas de ingresso, pesos, mínimos e vagas vêm do Guia da Candidatura 2026 da DGES. A nota do último colocado vem das
+          estatísticas de 2023–2025 e das três fases de 2026: a 1.ª fase do ficheiro oficial da DGES; a 2.ª e a 3.ª fase do
+          universidade.pt, porque a DGES (agora IES) retirou os ficheiros do site — conferimos que coincidem com os oficiais na
+          1.ª fase e com a lista do Público na 2.ª. “Entravas” compara a tua nota com o último colocado da 1.ª fase pelo
+          contingente geral — não é garantia para o ano seguinte.
         </p>
         <ul className="grid gap-1.5 text-sm">
           {FONTES.map(([t, u]) => (

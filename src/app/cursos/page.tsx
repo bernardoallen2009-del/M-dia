@@ -13,7 +13,7 @@ export default function PaginaCursos() {
         <h1 className="font-serif text-3xl leading-tight tracking-tight sm:text-4xl">Onde posso entrar?</h1>
         <p className="mt-2 text-muted-foreground">
           Para cada curso calculamos a tua nota de candidatura com o conjunto de provas que te é mais favorável e comparamos com o
-          último colocado da 1.ª fase de 2026.
+          último colocado da 1.ª fase de 2026. Ao abrir um curso vês também a 2.ª e a 3.ª fase.
         </p>
       </div>
       <ResumoAluno />

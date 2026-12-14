@@ -7,7 +7,8 @@
     "build": "next build",
     "start": "next start",
     "typecheck": "tsc --noEmit",
-    "dados": "python3 scripts/atualizar_dados.py --ano 2026"
+    "dados": "python3 scripts/atualizar_dados.py --ano 2026",
+    "dados:resultados": "python3 scripts/atualizar_dados.py --ano 2026 --so-resultados"
   },
   "dependencies": {
     "next": "16.3.6",

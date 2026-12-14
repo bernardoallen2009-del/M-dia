@@ -147,6 +147,9 @@ function Detalhe({ a }: { a: CursoAvaliado }) {
   const { S } = useAluno();
   const c = a.curso;
   const anos = Object.keys(c.u).sort();
+  const anoRes = anos[anos.length - 1];
+  // 1.ª e 2.ª fase sempre; 3.ª fase só se houver notas
+  const fases = [0, 1, 2].filter((f) => f < 2 || anos.some((y) => valido(c.u[y]?.[f])));
   const alvo = a.ultimo && !a.sobraram ? a.ultimo.nota : null;
   const el = a.melhor;
 
@@ -230,36 +233,69 @@ function Detalhe({ a }: { a: CursoAvaliado }) {
       )}
 
       {anos.length > 0 && (
-        <div className="overflow-x-auto">
-          <p className="mb-2 text-xs text-muted-foreground">Nota do último colocado (contingente geral)</p>
-          <table className="w-full min-w-xs text-sm">
-            <thead>
-              <tr className="text-xs text-muted-foreground">
-                <th className="py-1 text-left font-normal">Fase</th>
-                {anos.map((y) => (
-                  <th key={y} className="py-1 text-right font-normal">{y}</th>
-                ))}
-              </tr>
-            </thead>
-            <tbody className="font-mono tabular">
-              {[0, 1].map((f) => (
-                <tr key={f} className="border-t border-border">
-                  <td className="py-1.5 font-sans text-muted-foreground">{f + 1}.ª</td>
-                  {anos.map((y) => {
-                    const v = c.u[y]?.[f];
-                    return (
-                      <td key={y} className="py-1.5 text-right">
-                        {valido(v) ? um(v) : <span className="text-muted-foreground/60">—</span>}
-                      </td>
-                    );
-                  })}
+        <div className="grid gap-x-8 gap-y-4 sm:grid-cols-[minmax(0,1fr)_auto]">
+          <div className="overflow-x-auto">
+            <p className="mb-2 text-xs text-muted-foreground">Nota do último colocado (contingente geral)</p>
+            <table className="w-full min-w-xs text-sm">
+              <thead>
+                <tr className="text-xs text-muted-foreground">
+                  <th className="py-1 text-left font-normal">Fase</th>
+                  {anos.map((y) => (
+                    <th key={y} className="py-1 text-right font-normal">{y}</th>
+                  ))}
                 </tr>
-              ))}
-            </tbody>
-          </table>
-          {a.sobraram && c.r1 && (
-            <p className="mt-2 text-xs text-muted-foreground">
-              Na 1.ª fase de 2026 sobraram {c.r1.s} vagas: entrou quem cumpria os mínimos.
+              </thead>
+              <tbody className="font-mono tabular">
+                {fases.map((f) => (
+                  <tr key={f} className="border-t border-border">
+                    <td className="py-1.5 font-sans text-muted-foreground">{f + 1}.ª</td>
+                    {anos.map((y) => {
+                      const v = c.u[y]?.[f];
+                      return (
+                        <td key={y} className="py-1.5 text-right">
+                          {valido(v) ? um(v) : <span className="text-muted-foreground/60">—</span>}
+                        </td>
+                      );
+                    })}
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+          {c.rf && (
+            <div className="overflow-x-auto">
+              <p className="mb-2 text-xs text-muted-foreground">Vagas no concurso de {anoRes}</p>
+              <table className="w-full text-sm sm:w-auto">
+                <thead>
+                  <tr className="text-xs text-muted-foreground">
+                    <th className="py-1 pr-4 text-left font-normal">Fase</th>
+                    <th className="py-1 pl-4 text-right font-normal">Vagas</th>
+                    <th className="py-1 pl-4 text-right font-normal">Sobraram</th>
+                  </tr>
+                </thead>
+                <tbody className="font-mono tabular">
+                  {c.rf.map((r, f) => (
+                    <tr key={f} className="border-t border-border">
+                      <td className="py-1.5 pr-4 font-sans text-muted-foreground">{f + 1}.ª</td>
+                      {r && valido(r.v) ? (
+                        <>
+                          <td className="py-1.5 pl-4 text-right">{r.v}</td>
+                          <td className="py-1.5 pl-4 text-right">{valido(r.s) ? r.s : "—"}</td>
+                        </>
+                      ) : (
+                        <td colSpan={2} className="py-1.5 pl-4 text-right font-sans text-xs text-muted-foreground">
+                          {r ? "não abriu" : "—"}
+                        </td>
+                      )}
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
+          {a.sobraram && valido(c.rf?.[0]?.s) && (
+            <p className="text-xs text-muted-foreground sm:col-span-2">
+              Na 1.ª fase de {anoRes} sobraram {c.rf![0]!.s} vagas: entrou quem cumpria os mínimos.
             </p>
           )}
         </div>

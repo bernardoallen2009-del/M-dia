@@ -1,17 +1,19 @@
 "use client";
 
 import Link from "next/link";
-import { useMemo } from "react";
+import { useEffect, useMemo, useState } from "react";
 import {
   REGIMES,
   calcularMedia,
   pontosPara,
+  valido,
   type Regime,
   type ResultadoDisciplina,
 } from "@/lib/calculo";
 import {
   BIENAIS,
   CURSOS,
+  LINGUAS,
   TIPO,
   anuaisOpcoes,
   bienaisOpcoes,
@@ -22,6 +24,56 @@ import { lerMediaManual, useAluno } from "@/lib/estado";
 import { EXAMES } from "@/lib/exames";
 import { duasTrunc, inteiro, um } from "@/lib/formato";
 import { Botao, CampoNumero, Card, CardHeader, Etiqueta, Icone, Interruptor, Segmentado, Selecao, cx } from "./ui";
+
+/** Botão no topo da página para apagar tudo o que está guardado (com confirmação). */
+export function ApagarTudo() {
+  const { limpar } = useAluno();
+  const [confirmar, setConfirmar] = useState(false);
+  const [feito, setFeito] = useState(false);
+  useEffect(() => {
+    if (!feito) return;
+    const t = setTimeout(() => setFeito(false), 3000);
+    return () => clearTimeout(t);
+  }, [feito]);
+
+  if (confirmar)
+    return (
+      <div
+        role="alertdialog"
+        aria-label="Confirmar apagar tudo"
+        onKeyDown={(e) => e.key === "Escape" && setConfirmar(false)}
+        className="inline-flex flex-wrap items-center gap-2 rounded-md border border-destructive/40 bg-destructive/5 py-1.5 pl-3 pr-1.5 text-sm"
+      >
+        <span>Apagar notas, exames e favoritos guardados neste dispositivo?</span>
+        <span className="flex gap-1.5">
+          <Botao
+            className="h-8 bg-destructive text-destructive-foreground hover:bg-destructive/90"
+            onClick={() => {
+              limpar();
+              setConfirmar(false);
+              setFeito(true);
+            }}
+          >
+            Apagar tudo
+          </Botao>
+          <Botao variante="fantasma" className="h-8" autoFocus onClick={() => setConfirmar(false)}>
+            Cancelar
+          </Botao>
+        </span>
+      </div>
+    );
+
+  return (
+    <div className="flex items-center gap-3">
+      <Botao className="h-8 px-2.5 text-muted-foreground hover:text-foreground" onClick={() => setConfirmar(true)}>
+        <Icone.Lixo /> Limpar tudo
+      </Botao>
+      <span role="status" className="text-xs text-muted-foreground">
+        {feito ? "Dados apagados." : ""}
+      </span>
+    </div>
+  );
+}
 
 export function PainelCurso() {
   const { estado, definirCurso, atualizar } = useAluno();
@@ -70,8 +122,20 @@ const ANOS = [10, 11, 12] as const;
 
 function NomeDisciplina({ l }: { l: ResultadoDisciplina }) {
   const { estado, atualizar } = useAluno();
-  const set = (slot: "b1" | "b2" | "a1" | "a2", v: string) =>
+  const set = (slot: "le" | "b1" | "b2" | "a1" | "a2", v: string) =>
     atualizar((s) => ({ ...s, escolhas: { ...s.escolhas, [slot]: v }, contam: null }));
+
+  if (l.slot === "le") {
+    return (
+      <Selecao aria-label="Língua estrangeira" value={estado.escolhas.le} onChange={(e) => set("le", e.target.value)}>
+        {Object.entries(LINGUAS).map(([k, x]) => (
+          <option key={k} value={k}>
+            {x.nome}
+          </option>
+        ))}
+      </Selecao>
+    );
+  }
 
   if (l.slot === "b1" || l.slot === "b2") {
     const { doCurso, outras } = bienaisOpcoes(estado.curso);
@@ -170,7 +234,7 @@ function LinhaDisciplina({
           <span className="text-center text-[0.7rem] text-muted-foreground sm:hidden">Exame</span>
           {l.exame ? (
             <CampoNumero
-              rotulo={`Exame de ${EXAMES[l.exame]?.nome ?? l.nome} (0–200 pontos)`}
+              rotulo={`Exame de ${EXAMES[l.exame]?.nome ?? l.nome} (0–200 pontos)${l.soAcesso ? " — só para acesso" : ""}`}
               value={estado.exames[l.exame] ?? null}
               onChange={(v) => definirExame(l.exame!, v)}
               max={200}
@@ -206,12 +270,17 @@ function LinhaDisciplina({
       {l.avisos.length > 0 && (
         <p className="col-span-2 text-xs text-warn sm:order-2 sm:col-span-7">{l.avisos.join(" ")}</p>
       )}
+      {l.soAcesso && valido(l.pontosExame) && (
+        <p className="col-span-2 text-xs text-muted-foreground sm:order-2 sm:col-span-7">
+          O exame de {l.nome} não entra na média do secundário: conta só como prova de ingresso nos cursos que o pedem.
+        </p>
+      )}
     </div>
   );
 }
 
 export function TabelaDisciplinas() {
-  const { estado, resultado, contamAuto, atualizar, limpar } = useAluno();
+  const { estado, resultado, contamAuto, atualizar } = useAluno();
   const contam = estado.contam ?? contamAuto;
   const r = REGIMES[estado.regime];
   const { doCurso } = bienaisOpcoes(estado.curso);
@@ -238,11 +307,6 @@ export function TabelaDisciplinas() {
             Notas anuais de 0 a 20 e exames de 0 a 200 pontos.{" "}
             {r.pesoExame !== null && <>Português conta sempre; escolhe mais 2 exames para entrar na média.</>}
           </>
-        }
-        acao={
-          <Botao variante="fantasma" onClick={() => confirm("Apagar todas as notas e exames?") && limpar()}>
-            Limpar
-          </Botao>
         }
       />
       <div className="px-5">

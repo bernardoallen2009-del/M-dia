@@ -76,12 +76,12 @@ export function Rodape() {
     <footer className="border-t border-border">
       <div className="mx-auto flex w-full max-w-6xl flex-col gap-1 px-4 py-6 text-xs text-muted-foreground sm:px-6">
         <p>
-          Ferramenta independente e não oficial. Dados de cursos: Guia da Candidatura 2026 e resultados da 1.ª fase de 2026
-          (DGES). Confirma sempre em{" "}
-          <a className="underline underline-offset-2 hover:text-foreground" href="https://www.dges.gov.pt" target="_blank" rel="noreferrer">
-            dges.gov.pt
-          </a>
-          .
+          Ferramenta independente e não oficial. Dados de cursos: Guia da Candidatura 2026 e resultados das três fases de 2026.
+          Confirma sempre no site oficial,{" "}
+          <a className="underline underline-offset-2 hover:text-foreground" href="https://iesuperior.pt/acesso/" target="_blank" rel="noreferrer">
+            iesuperior.pt
+          </a>{" "}
+          (antiga DGES).
         </p>
         <p>As tuas notas ficam guardadas apenas neste dispositivo.</p>
       </div>

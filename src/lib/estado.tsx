@@ -92,7 +92,9 @@ export function EstadoProvider({ children }: { children: ReactNode }) {
 
   const definirCurso = useCallback(
     (c: Curso) =>
-      setEstado((e) => (e.curso === c ? e : { ...e, curso: c, escolhas: escolhasPadrao(c), contam: null })),
+      setEstado((e) =>
+        e.curso === c ? e : { ...e, curso: c, escolhas: { ...escolhasPadrao(c), le: e.escolhas.le ?? "ing" }, contam: null },
+      ),
     [],
   );
 
@@ -120,7 +122,8 @@ export function EstadoProvider({ children }: { children: ReactNode }) {
     }));
   }, []);
 
-  const limpar = useCallback(() => setEstado((e) => ({ ...INICIAL, favoritos: e.favoritos })), []);
+  /** Apaga tudo o que está guardado neste dispositivo (notas, exames, escolhas, média manual e favoritos). */
+  const limpar = useCallback(() => setEstado({ ...INICIAL, escolhas: escolhasPadrao(INICIAL.curso) }), []);
 
   const escolhas: Escolhas = useMemo(() => ({ curso: estado.curso, ...estado.escolhas }), [estado.curso, estado.escolhas]);
 
